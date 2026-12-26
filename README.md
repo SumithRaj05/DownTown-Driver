@@ -188,3 +188,5 @@ publishes a GitHub Release with the fat JAR attached.
   License 2.0.
 - The game is an original arcade racer inspired by the traffic-dodging genre; it
   is not affiliated with or endorsed by any other game or brand.
+
+![Warning: Downtown Driver was produced with DeepSeek AI. Review the source, run the tests, and verify gameplay before relying on the build. Credit goes to Harshit and Sumith.](docs/deepseek-warning.png)
