@@ -1,0 +1,97 @@
+plugins {
+    id 'java'
+    id 'application'
+}
+
+group = 'com.downtowndriver'
+version = project.findProperty('projectVersion') ?: '1.0.0'
+
+ext {
+    gdxVersion = project.findProperty('gdxVersion') ?: '1.13.1'
+    mainClassName = 'com.downtowndriver.DesktopLauncher'
+}
+
+repositories {
+    mavenCentral()
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+dependencies {
+    implementation "com.badlogicgames.gdx:gdx:$gdxVersion"
+    implementation "com.badlogicgames.gdx:gdx-backend-lwjgl3:$gdxVersion"
+    runtimeOnly "com.badlogicgames.gdx:gdx-platform:$gdxVersion:natives-desktop"
+    implementation "com.badlogicgames.gdx:gdx-freetype:$gdxVersion"
+    runtimeOnly "com.badlogicgames.gdx:gdx-freetype-platform:$gdxVersion:natives-desktop"
+
+    testImplementation platform('org.junit:junit-bom:5.11.3')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+// Bundle assets into the classpath so both `gradlew run` and the fat JAR work.
+sourceSets {
+    main {
+        resources {
+            srcDirs = ['src/main/resources', 'assets']
+        }
+    }
+}
+
+application {
+    mainClass = mainClassName
+    applicationDefaultJvmArgs = ['-Xmx1g']
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 17
+    options.compilerArgs += ['-Xlint:deprecation', '-Xlint:unchecked']
+}
+
+test {
+    useJUnitPlatform()
+    testLogging {
+        events 'passed', 'skipped', 'failed'
+    }
+}
+
+// Self-contained executable uber-JAR (all dependencies + desktop natives + assets).
+tasks.named('jar', Jar) {
+    group = 'distribution'
+    description = 'Builds the standalone executable fat JAR.'
+    archiveBaseName = 'downtown-driver'
+    archiveVersion = ''
+    archiveClassifier = ''
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    manifest {
+        attributes(
+            'Main-Class': mainClassName,
+            'Implementation-Title': 'Downtown Driver',
+            'Implementation-Version': project.version,
+            'Implementation-Vendor': 'Downtown Driver contributors'
+        )
+    }
+    from sourceSets.main.output
+    dependsOn configurations.runtimeClasspath
+    from {
+        configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) }
+    }
+    exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', 'module-info.class'
+    exclude 'META-INF/INDEX.LIST'
+}
+
+tasks.register('dist', Copy) {
+    group = 'distribution'
+    description = 'Copies the runnable fat JAR into dist/.'
+    dependsOn tasks.named('jar')
+    from tasks.named('jar').flatMap { it.archiveFile }
+    into layout.projectDirectory.dir('dist')
+}
+
+tasks.named('build') {
+    dependsOn tasks.named('dist')
+}

@@ -1,0 +1,55 @@
+name: Build and Release
+
+on:
+  push:
+    branches:
+      - '**'
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build, test and package
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x ./gradlew
+
+      - name: Build, test and assemble fat JAR
+        run: ./gradlew clean build --no-daemon
+
+      - name: Verify standalone JAR output
+        run: |
+          ls -lh dist/downtown-driver.jar
+          unzip -p dist/downtown-driver.jar META-INF/MANIFEST.MF
+
+      - name: Upload standalone JAR artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: downtown-driver-jar
+          path: dist/downtown-driver.jar
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish GitHub Release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/downtown-driver.jar
+          generate_release_notes: true
+          fail_on_unmatched_files: true
